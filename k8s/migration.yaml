@@ -1,0 +1,32 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-migration
+  namespace: three-tier-app
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: postgres:15
+          command:
+            - sh
+            - -c
+            - |
+              echo "Running DB migration..."
+              psql postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@postgres:5432/$POSTGRES_DB <<'EOF'
+              CREATE TABLE IF NOT EXISTS schema_migrations (
+                version TEXT PRIMARY KEY,
+                applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+              );
+
+              INSERT INTO schema_migrations (version)
+              VALUES ('v1-initial')
+              ON CONFLICT (version) DO NOTHING;
+              EOF
+              echo "Migration completed successfully."
+          envFrom:
+            - secretRef:
+                name: postgres-secret

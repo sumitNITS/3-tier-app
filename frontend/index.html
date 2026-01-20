@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>3-Tier App</title>
+</head>
+<body>
+  <h1>Hi There! Click below to fetch a message</h1>
+  <button onclick="load()">Fetch Message</button>
+  <p id="output"></p>
+
+  <script>
+    function load() {
+      fetch('/api/message')
+        .then(res => res.json())
+        .then(data => {
+          document.getElementById('output').innerText = data.message;
+        });
+    }
+  </script>
+</body>
+</html>

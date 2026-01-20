@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgresdb-secret
+  namespace: three-tier-app
+stringData:
+  POSTGRES_DB: three-tier-appdb
+  POSTGRES_USER: three-tier-appuser
+  POSTGRES_PASSWORD: three-tier-P@ssw0rd
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgresdb-init
+  namespace: three-tier-app
+data:
+  init.sql: |
+    CREATE TABLE IF NOT EXISTS messages (
+      id SERIAL PRIMARY KEY,
+      content TEXT NOT NULL
+    );
+    INSERT INTO messages (content) VALUES ('Hello from PostgreSQL!');
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: three-tier-app
+spec:
+  serviceName: postgres
+  replicas: 2
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres-container
+          image: postgres:15
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: postgresdb-secret
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: init
+          configMap:
+            name: postgresdb-init
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: three-tier-app
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
